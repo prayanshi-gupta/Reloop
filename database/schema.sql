@@ -1,4 +1,4 @@
--- RELOOP database schema (Evaluation 1)
+-- RELOOP database schema (Complete Smart Recycling & Reward Management System)
 -- Run with:  mysql -u root -p < database/schema.sql
 
 CREATE DATABASE IF NOT EXISTS reloop CHARACTER SET utf8mb4;
@@ -10,12 +10,14 @@ CREATE TABLE IF NOT EXISTS recycling_stations (
     address     VARCHAR(200) NOT NULL,
     area        VARCHAR(80)  NOT NULL,
     open_time   TIME NOT NULL,
-    close_time  TIME NOT NULL
+    close_time  TIME NOT NULL,
+    status      ENUM('ACTIVE','MAINTENANCE','INACTIVE') NOT NULL DEFAULT 'ACTIVE'
 );
 
 CREATE TABLE IF NOT EXISTS materials (
     id               INT AUTO_INCREMENT PRIMARY KEY,
     name             VARCHAR(60) NOT NULL UNIQUE,
+    description      VARCHAR(255) NULL,
     unit             ENUM('KG','PIECE') NOT NULL,
     points_per_unit  INT NOT NULL CHECK (points_per_unit > 0),
     active           BOOLEAN NOT NULL DEFAULT TRUE
@@ -37,6 +39,7 @@ CREATE TABLE IF NOT EXISTS users (
     role          ENUM('CUSTOMER','OPERATOR','ADMIN') NOT NULL,
     phone         VARCHAR(20),
     station_id    INT NULL,                       -- only operators have a station
+    active        BOOLEAN NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (station_id) REFERENCES recycling_stations(id)
 );
@@ -72,62 +75,78 @@ CREATE TABLE IF NOT EXISTS submission_items (
     FOREIGN KEY (material_id)   REFERENCES materials(id)
 );
 
+CREATE TABLE IF NOT EXISTS rewards (
+    id               INT AUTO_INCREMENT PRIMARY KEY,
+    name             VARCHAR(120) NOT NULL UNIQUE,
+    partner_business VARCHAR(120) NOT NULL,
+    description      VARCHAR(255) NOT NULL,
+    category         VARCHAR(60)  NOT NULL DEFAULT 'Voucher',
+    points_required  INT NOT NULL CHECK (points_required > 0),
+    discount_value   VARCHAR(60),
+    stock            INT NOT NULL DEFAULT 50,
+    active           BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS reward_redemptions (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id  INT NOT NULL,
+    reward_id    INT NOT NULL,
+    points_spent INT NOT NULL CHECK (points_spent > 0),
+    voucher_code VARCHAR(40) NOT NULL UNIQUE,
+    status       ENUM('COMPLETED','AVAILABLE','EXPIRED') NOT NULL DEFAULT 'COMPLETED',
+    redeemed_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (customer_id) REFERENCES users(id),
+    FOREIGN KEY (reward_id)   REFERENCES rewards(id)
+);
+
 CREATE TABLE IF NOT EXISTS points_transactions (
     id            INT AUTO_INCREMENT PRIMARY KEY,
     wallet_id     INT NOT NULL,
     submission_id INT NULL,
+    redemption_id INT NULL,
     points        INT NOT NULL,
     type          ENUM('EARNED','REDEEMED') NOT NULL,
+    description   VARCHAR(255) NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (wallet_id)     REFERENCES wallets(id),
-    FOREIGN KEY (submission_id) REFERENCES submissions(id)
+    FOREIGN KEY (submission_id) REFERENCES submissions(id),
+    FOREIGN KEY (redemption_id) REFERENCES reward_redemptions(id)
 );
 
--- ---------- Seed data (safe to re-run) ----------
-INSERT IGNORE INTO materials (name, unit, points_per_unit) VALUES
- ('Plastic Bottles','PIECE',2),
- ('Aluminium Cans','PIECE',3),
- ('Paper','KG',10),
- ('Cardboard','KG',8),
- ('Glass Jars','PIECE',4);
+CREATE TABLE IF NOT EXISTS seed_history (
+    seed_key   VARCHAR(80) PRIMARY KEY,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
-INSERT IGNORE INTO recycling_stations (name, address, area, open_time, close_time) VALUES
- ('GreenMart Central Station','Ground Floor Parking, GreenMart','City Centre','08:00:00','20:00:00'),
- ('FreshBasket Eastside Station','Gate 2, FreshBasket Supermarket','Model Town','09:00:00','21:00:00'),
- ('MetroMart Railway Station','Beside MetroMart Entrance','Railway Road','07:30:00','19:30:00');
+-- ---------- Seed reference materials (safe to re-run) ----------
+INSERT IGNORE INTO materials (name, description, unit, points_per_unit, active) VALUES
+ ('Plastic Bottles', 'Clean PET water & beverage bottles (cap removed)', 'PIECE', 2, TRUE),
+ ('Aluminium Cans', 'Crushed or intact beverage aluminium cans', 'PIECE', 3, TRUE),
+ ('Paper', 'Dry newspapers, notebooks, and office paper', 'KG', 10, TRUE),
+ ('Cardboard', 'Flattened corrugated shipping boxes and cartons', 'KG', 8, TRUE),
+ ('Glass Jars', 'Clean food & sauce glass jars without lids', 'PIECE', 4, TRUE),
+ ('Glass Bottles', 'Intact glass beverage bottles, sorted by colour', 'PIECE', 4, TRUE),
+ ('Steel Cans', 'Rinsed tin and steel food cans', 'PIECE', 3, TRUE),
+ ('E-waste', 'Small electronics, cables, chargers, and peripherals', 'PIECE', 15, TRUE),
+ ('Plastic', 'Sorted rigid HDPE/LDPE plastic containers & packaging', 'KG', 10, TRUE),
+ ('Aluminium', 'Bulk clean aluminium scrap and foil trays', 'KG', 20, TRUE),
+ ('Glass', 'Sorted recyclable container glass', 'KG', 6, TRUE),
+ ('Metal', 'Clean household ferrous & non-ferrous metal scrap', 'KG', 15, TRUE);
 
--- Every station accepts every material except Glass Jars at the third station
+-- ---------- Seed reference stations (safe to re-run) ----------
+INSERT IGNORE INTO recycling_stations (name, address, area, open_time, close_time, status) VALUES
+ ('GreenMart Central Station', 'Ground Floor Parking, GreenMart', 'City Centre', '08:00:00', '20:00:00', 'ACTIVE'),
+ ('FreshBasket Eastside Station', 'Gate 2, FreshBasket Supermarket', 'Model Town', '09:00:00', '21:00:00', 'ACTIVE'),
+ ('MetroMart Railway Station', 'Beside MetroMart Entrance', 'Railway Road', '07:30:00', '19:30:00', 'ACTIVE'),
+ ('EcoPoint Recycling Hub', 'Unit 7, EcoPoint Industrial Park', 'North District', '09:00:00', '21:00:00', 'ACTIVE'),
+ ('Riverside Collection Centre', '45 Riverside Avenue, Near River Bridge', 'Riverside', '07:30:00', '19:30:00', 'ACTIVE'),
+ ('City Green Recycling Station', 'Block B, City Green Mall Parking', 'Downtown', '10:00:00', '22:00:00', 'ACTIVE'),
+ ('Sustainable Earth Depot', '120 Greenfield Road, Industrial Zone', 'West End', '08:30:00', '19:00:00', 'MAINTENANCE');
+
+-- Map accepted materials dynamically by station & material names
 INSERT IGNORE INTO station_materials (station_id, material_id)
- SELECT s.id, m.id FROM recycling_stations s CROSS JOIN materials m
- WHERE NOT (s.name = 'MetroMart Railway Station' AND m.name = 'Glass Jars');
-
--- ============================================================
--- ADDITIONAL SEED DATA (safe to re-run with INSERT IGNORE)
--- ============================================================
-
--- Additional materials: Glass Bottles, Steel Cans, E-waste
-INSERT IGNORE INTO materials (name, unit, points_per_unit) VALUES
- ('Glass Bottles','PIECE',4),
- ('Steel Cans','PIECE',3),
- ('E-waste','PIECE',15);
-
--- Additional stations
-INSERT IGNORE INTO recycling_stations (name, address, area, open_time, close_time) VALUES
- ('EcoPoint Recycling Hub','Unit 7, EcoPoint Industrial Park','North District','09:00:00','21:00:00'),
- ('Riverside Collection Centre','45 Riverside Avenue, Near River Bridge','Riverside','07:30:00','19:30:00'),
- ('City Green Recycling Station','Block B, City Green Mall Parking','Downtown','10:00:00','22:00:00'),
- ('Sustainable Earth Depot','120 Greenfield Road, Industrial Zone','West End','08:30:00','19:00:00');
-
--- Additional station-material mappings
--- EcoPoint Recycling Hub (id=2): Plastic Bottles(1), Aluminium Cans(2), Cardboard(4), Glass Bottles(6), E-waste(8)
-INSERT IGNORE INTO station_materials (station_id, material_id) VALUES (2,1),(2,2),(2,4),(2,6),(2,8);
--- Riverside Collection Centre (id=3): Paper(3), Cardboard(4), Glass Jars(5), Steel Cans(7)
-INSERT IGNORE INTO station_materials (station_id, material_id) VALUES (3,3),(3,4),(3,5),(3,7);
--- City Green Recycling Station (id=4): Plastic Bottles(1), Paper(3), Cardboard(4), E-waste(8)
-INSERT IGNORE INTO station_materials (station_id, material_id) VALUES (4,1),(4,3),(4,4),(4,8);
--- Sustainable Earth Depot (id=5): Aluminium Cans(2), Glass Jars(5), Glass Bottles(6), E-waste(8)
-INSERT IGNORE INTO station_materials (station_id, material_id) VALUES (5,2),(5,5),(5,6),(5,8);
-
--- Note: Users, wallets, submissions, items, and transactions are seeded
--- by Main.java on application startup with proper PBKDF2 password hashing.
--- This file only seeds reference data: materials, stations, station_materials.
+SELECT s.id, m.id
+FROM recycling_stations s
+CROSS JOIN materials m
+WHERE NOT (s.name = 'MetroMart Railway Station' AND m.name = 'Glass Jars');

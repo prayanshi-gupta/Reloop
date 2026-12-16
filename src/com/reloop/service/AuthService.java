@@ -14,7 +14,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 /**
- * Handles user registration, authentication, and session generation.
+ * Handles user registration, authentication, profile retrieval, and session generation.
  */
 public class AuthService {
 
@@ -60,7 +60,7 @@ public class AuthService {
         try (Connection con = DBConnection.getConnection()) {
             con.setAutoCommit(false);
             try {
-                int userId = userDAO.create(user);
+                int userId = userDAO.create(user, con);
                 user.setId(userId);
 
                 if (role == Role.CUSTOMER) {
@@ -87,6 +87,9 @@ public class AuthService {
         if (user == null) {
             throw new AuthenticationException("Invalid email or password");
         }
+        if (!user.isActive()) {
+            throw new AuthenticationException("This account is currently inactive. Please contact the platform administrator.");
+        }
 
         boolean valid = PasswordUtil.verifyPassword(password, user.getPasswordHash());
         if (!valid) {
@@ -94,5 +97,9 @@ public class AuthService {
         }
 
         return sessionManager.createSession(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getStationId());
+    }
+
+    public User getProfile(int userId) throws DatabaseException {
+        return userDAO.findById(userId);
     }
 }

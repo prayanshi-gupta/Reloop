@@ -14,6 +14,7 @@ public abstract class User {
     protected Role role;
     protected String phone;
     protected Integer stationId; // only for operators
+    protected boolean active = true;
     protected Timestamp createdAt;
 
     public User() {
@@ -27,6 +28,7 @@ public abstract class User {
         this.role = role;
         this.phone = phone;
         this.stationId = stationId;
+        this.active = true;
         this.createdAt = createdAt;
     }
 
@@ -87,6 +89,14 @@ public abstract class User {
 
     public void setStationId(Integer stationId) {
         this.stationId = stationId;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public Timestamp getCreatedAt() {

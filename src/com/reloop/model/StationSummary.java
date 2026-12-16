@@ -7,8 +7,13 @@ public class StationSummary {
     private int stationId;
     private String stationName;
     private String area;
+    private String status;
+    private String operatorName;
     private int totalSubmissions;
     private int verifiedSubmissions;
+    private int pendingSubmissions;
+    private int rejectedSubmissions;
+    private double totalQuantity;
     private int totalPointsDistributed;
 
     public StationSummary() {
@@ -23,51 +28,36 @@ public class StationSummary {
         this.totalPointsDistributed = totalPointsDistributed;
     }
 
-    public int getStationId() {
-        return stationId;
-    }
+    public int getStationId() { return stationId; }
+    public void setStationId(int stationId) { this.stationId = stationId; }
 
-    public void setStationId(int stationId) {
-        this.stationId = stationId;
-    }
+    public String getStationName() { return stationName; }
+    public void setStationName(String stationName) { this.stationName = stationName; }
 
-    public String getStationName() {
-        return stationName;
-    }
+    public String getArea() { return area; }
+    public void setArea(String area) { this.area = area; }
 
-    public void setStationName(String stationName) {
-        this.stationName = stationName;
-    }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 
-    public String getArea() {
-        return area;
-    }
+    public String getOperatorName() { return operatorName; }
+    public void setOperatorName(String operatorName) { this.operatorName = operatorName; }
 
-    public void setArea(String area) {
-        this.area = area;
-    }
+    public int getTotalSubmissions() { return totalSubmissions; }
+    public void setTotalSubmissions(int totalSubmissions) { this.totalSubmissions = totalSubmissions; }
 
-    public int getTotalSubmissions() {
-        return totalSubmissions;
-    }
+    public int getVerifiedSubmissions() { return verifiedSubmissions; }
+    public void setVerifiedSubmissions(int verifiedSubmissions) { this.verifiedSubmissions = verifiedSubmissions; }
 
-    public void setTotalSubmissions(int totalSubmissions) {
-        this.totalSubmissions = totalSubmissions;
-    }
+    public int getPendingSubmissions() { return pendingSubmissions; }
+    public void setPendingSubmissions(int pendingSubmissions) { this.pendingSubmissions = pendingSubmissions; }
 
-    public int getVerifiedSubmissions() {
-        return verifiedSubmissions;
-    }
+    public int getRejectedSubmissions() { return rejectedSubmissions; }
+    public void setRejectedSubmissions(int rejectedSubmissions) { this.rejectedSubmissions = rejectedSubmissions; }
 
-    public void setVerifiedSubmissions(int verifiedSubmissions) {
-        this.verifiedSubmissions = verifiedSubmissions;
-    }
+    public double getTotalQuantity() { return totalQuantity; }
+    public void setTotalQuantity(double totalQuantity) { this.totalQuantity = totalQuantity; }
 
-    public int getTotalPointsDistributed() {
-        return totalPointsDistributed;
-    }
-
-    public void setTotalPointsDistributed(int totalPointsDistributed) {
-        this.totalPointsDistributed = totalPointsDistributed;
-    }
+    public int getTotalPointsDistributed() { return totalPointsDistributed; }
+    public void setTotalPointsDistributed(int totalPointsDistributed) { this.totalPointsDistributed = totalPointsDistributed; }
 }

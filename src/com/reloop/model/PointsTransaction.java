@@ -9,8 +9,10 @@ public class PointsTransaction {
     private int id;
     private int walletId;
     private Integer submissionId;
+    private Integer redemptionId;
     private int points;
     private TransactionType type;
+    private String description;
     private Timestamp createdAt;
 
     public PointsTransaction() {
@@ -22,6 +24,17 @@ public class PointsTransaction {
         this.submissionId = submissionId;
         this.points = points;
         this.type = type;
+        this.createdAt = createdAt;
+    }
+
+    public PointsTransaction(int id, int walletId, Integer submissionId, Integer redemptionId, int points, TransactionType type, String description, Timestamp createdAt) {
+        this.id = id;
+        this.walletId = walletId;
+        this.submissionId = submissionId;
+        this.redemptionId = redemptionId;
+        this.points = points;
+        this.type = type;
+        this.description = description;
         this.createdAt = createdAt;
     }
 
@@ -49,6 +62,14 @@ public class PointsTransaction {
         this.submissionId = submissionId;
     }
 
+    public Integer getRedemptionId() {
+        return redemptionId;
+    }
+
+    public void setRedemptionId(Integer redemptionId) {
+        this.redemptionId = redemptionId;
+    }
+
     public int getPoints() {
         return points;
     }
@@ -63,6 +84,14 @@ public class PointsTransaction {
 
     public void setType(TransactionType type) {
         this.type = type;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Timestamp getCreatedAt() {

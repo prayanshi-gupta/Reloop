@@ -41,12 +41,12 @@ public class PasswordUtil {
         if (candidatePassword == null || storedHash == null) {
             return false;
         }
-        String[] parts = storedHash.split(":");
-        if (parts.length != 2) {
+        java.util.List<String> parts = StringParseUtil.splitByChar(storedHash, ':');
+        if (parts.size() != 2) {
             return false;
         }
-        byte[] salt = fromHex(parts[0]);
-        byte[] expectedHash = fromHex(parts[1]);
+        byte[] salt = fromHex(parts.get(0));
+        byte[] expectedHash = fromHex(parts.get(1));
         byte[] actualHash = pbkdf2(candidatePassword.toCharArray(), salt, ITERATIONS, KEY_LENGTH);
 
         // Constant-time comparison to prevent timing attacks

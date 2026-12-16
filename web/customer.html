@@ -191,9 +191,86 @@
         </div>
       </div>
 
+      <!-- Rewards & Redemption Section -->
+      <div class="card" id="rewards-section">
+        <div class="card-header-flex">
+          <h2>Rewards Catalog</h2>
+          <span id="reward-count" style="color: var(--primary-green); font-size: 14px;">Loading rewards...</span>
+        </div>
+        <div class="rewards-grid" id="rewards-grid">
+          <!-- Reward cards populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Redemption History Section -->
+      <div class="card" id="redemption-history-section">
+        <div class="card-header-flex">
+          <h2>My Redemptions</h2>
+          <a href="javascript:void(0)" class="card-action-link" onclick="loadCustomerRedemptions()">Refresh &rarr;</a>
+        </div>
+        <table class="saas-table">
+          <thead>
+            <tr>
+              <th>Reward</th>
+              <th>Partner</th>
+              <th>Points Spent</th>
+              <th>Voucher Code</th>
+              <th>Status</th>
+              <th>Redeemed At</th>
+            </tr>
+          </thead>
+          <tbody id="customer-redemptions-tbody">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 22px;">Loading redemptions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Transaction History Section -->
+      <div class="card" id="transaction-history-section">
+        <div class="card-header-flex">
+          <h2>Wallet Transaction History</h2>
+          <a href="javascript:void(0)" class="card-action-link" onclick="loadCustomerTransactions()">Refresh &rarr;</a>
+        </div>
+        <table class="saas-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Points</th>
+              <th>Description</th>
+              <th>Reference</th>
+            </tr>
+          </thead>
+          <tbody id="customer-transactions-tbody">
+            <tr><td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 22px;">Loading transactions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Leaderboard Section -->
+      <div class="card" id="leaderboard-section">
+        <div class="card-header-flex">
+          <h2>Top Recyclers Leaderboard</h2>
+          <span id="leaderboard-count" style="color: var(--primary-green); font-size: 14px;">Loading...</span>
+        </div>
+        <table class="saas-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Customer Name</th>
+              <th>Email</th>
+              <th>Points</th>
+              <th>Total Submissions</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody">
+            <tr><td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 22px;">Loading leaderboard...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
       <!-- Bottom Green Planet Banner (Panel 2) -->
       <div class="green-planet-banner">
-        <div class="banner-content">
           <h3>Together for a Greener Planet</h3>
           <p>Recycle more. Earn more. Make an impact. Every plastic bottle and aluminium can diverted from landfills helps preserve urban ecosystems.</p>
         </div>
@@ -262,6 +339,10 @@
       await loadStationsList();
       await loadMaterialsCatalog();
       await loadCustomerHistory();
+      await loadRewards();
+      await loadCustomerRedemptions();
+      await loadCustomerTransactions();
+      await loadLeaderboard();
     });
 
     async function loadCustomerWallet() {
@@ -425,6 +506,228 @@
         btn.innerText = "Submit Drop-Off Request";
       }
     }
+
+    // ---------------- Rewards & Redemption ----------------
+    async function loadRewards() {
+      const grid = document.getElementById("rewards-grid");
+      const countEl = document.getElementById("reward-count");
+      try {
+        const rewards = await apiCall("/api/rewards");
+        if (rewards && rewards.length > 0) {
+          countEl.innerText = `(${rewards.length} rewards available)`;
+          grid.innerHTML = "";
+          rewards.forEach(r => {
+            const card = document.createElement("div");
+            card.className = "card reward-card";
+            const active = r.active !== false;
+            const inStock = (r.stock || 0) > 0;
+            const canRedeem = active && inStock;
+            card.innerHTML = `
+              <div style="padding: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                  <h4 style="font-size: 16px; font-weight: 700; color: var(--text-main); margin: 0;">${safeText(r.name, "Reward")}</h4>
+                  <span style="font-size: 12px; font-weight: 700; color: var(--primary-green); background: var(--highlight-light); padding: 2px 8px; border-radius: 4px;">${safeNumber(r.pointsRequired, 0)} pts</span>
+                </div>
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 10px;">${safeText(r.description, "")}</p>
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 10px;">
+                  <span><strong>Partner:</strong> ${safeText(r.partnerBusiness, "")}</span>
+                  <span><strong>Category:</strong> ${safeText(r.category, "Voucher")}</span>
+                  <span><strong>Stock:</strong> ${safeNumber(r.stock, 0)}</span>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <button class="btn ${canRedeem ? 'btn-primary' : 'btn-disabled'}" ${canRedeem ? `onclick="openRedeemModal(${r.id}, '${safeText(r.name, '')}', ${safeNumber(r.pointsRequired, 0)}, '${safeText(r.partnerBusiness, '')}')"` : 'disabled'} style="flex: 1; padding: 8px 12px; font-size: 13px;">${canRedeem ? 'Redeem' : 'Unavailable'}</button>
+                </div>
+              </div>
+            `;
+            grid.appendChild(card);
+          });
+        } else {
+          grid.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 30px;">No rewards available at the moment.</div>';
+          countEl.innerText = "(0 rewards)";
+        }
+      } catch (err) {
+        grid.innerHTML = '<div style="text-align: center; color: var(--danger-color); padding: 30px;">Unable to load rewards.</div>';
+        countEl.innerText = "(error)";
+        console.log("Rewards load error:", err);
+      }
+    }
+
+    function openRedeemModal(rewardId, rewardName, pointsRequired, partnerBusiness) {
+      document.getElementById("redeem-reward-id").value = rewardId;
+      document.getElementById("redeem-reward-name").value = rewardName;
+      document.getElementById("redeem-points").value = pointsRequired + " points";
+      document.getElementById("redeem-partner").value = partnerBusiness;
+      document.getElementById("redeem-error").innerText = "";
+      // Load current balance
+      loadCustomerWallet().then(() => {
+        const bal = document.getElementById("wallet-points-val") ? document.getElementById("wallet-points-val").innerText : "0";
+        document.getElementById("redeem-balance").value = bal + " points";
+      });
+      document.getElementById("redeem-modal").classList.add("active");
+    }
+
+    function closeRedeemModal() {
+      document.getElementById("redeem-modal").classList.remove("active");
+    }
+
+    async function confirmRedeemReward() {
+      const rewardId = parseInt(document.getElementById("redeem-reward-id").value) || 0;
+      const btn = document.querySelector("#redeem-modal .btn-primary");
+      btn.disabled = true;
+      btn.innerText = "Redeeming...";
+      try {
+        const result = await apiCall("/api/rewards/redeem", "POST", { rewardId: rewardId });
+        closeRedeemModal();
+        showSuccessModal(
+          "Reward Redeemed!",
+          `You have successfully redeemed "${safeText(document.getElementById("redeem-reward-name").value)}". Voucher code: ${result && result.voucherCode ? result.voucherCode : "N/A"}. Points have been deducted from your wallet.`
+        );
+        loadRewards();
+        loadCustomerWallet();
+        loadCustomerRedemptions();
+      } catch (err) {
+        document.getElementById("redeem-error").innerText = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Confirm Redeem";
+      }
+    }
+
+    async function loadCustomerRedemptions() {
+      const tbody = document.getElementById("customer-redemptions-tbody");
+      try {
+        const redemptions = await apiCall("/api/rewards/redemptions");
+        if (redemptions && redemptions.length > 0) {
+          tbody.innerHTML = "";
+          redemptions.forEach(r => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td><strong>${safeText(r.rewardName, "Reward")}</strong></td>
+              <td>${safeText(r.partnerBusiness, "")}</td>
+              <td>${safeNumber(r.pointsSpent, 0)}</td>
+              <td><code style="font-size: 12px;">${safeText(r.voucherCode, "")}</code></td>
+              <td><span class="status-pill status-verified">${safeText(r.status, "Completed")}</span></td>
+              <td>${safeDate(r.redeemedAt, "Recent")}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+        } else {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 22px;">No redemptions yet.</td></tr>';
+        }
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--danger-color); padding: 22px;">Unable to load redemptions.</td></tr>';
+        console.log("Redemptions load error:", err);
+      }
+    }
+
+    async function loadCustomerTransactions() {
+      const tbody = document.getElementById("customer-transactions-tbody");
+      try {
+        const transactions = await apiCall("/api/wallet/transactions");
+        if (transactions && transactions.length > 0) {
+          tbody.innerHTML = "";
+          transactions.forEach(tx => {
+            const typeClass = tx.type === "EARNED" ? "status-verified" : "status-rejected";
+            const sign = tx.type === "EARNED" ? "+" : "-";
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${safeDate(tx.createdAt, "Recent")}</td>
+              <td><span class="status-pill ${typeClass}">${safeText(tx.type, "")}</span></td>
+              <td>${sign}${safeNumber(tx.points, 0)}</td>
+              <td>${safeText(tx.description, "")}</td>
+              <td>${tx.submissionId ? "#SUB-" + tx.submissionId : (tx.redemptionId ? "#RED-" + tx.redemptionId : "—")}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+        } else {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 22px;">No transactions yet.</td></tr>';
+        }
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--danger-color); padding: 22px;">Unable to load transactions.</td></tr>';
+        console.log("Transactions load error:", err);
+      }
+    }
+
+    async function loadLeaderboard() {
+      const tbody = document.getElementById("leaderboard-tbody");
+      const countEl = document.getElementById("leaderboard-count");
+      try {
+        const leaderboard = await apiCall("/api/admin/leaderboard");
+        if (leaderboard && leaderboard.length > 0) {
+          countEl.innerText = `(${leaderboard.length} customers ranked)`;
+          tbody.innerHTML = "";
+          leaderboard.forEach((entry, idx) => {
+            const tr = document.createElement("tr");
+            const rankBadge = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : "#" + entry.rank));
+            tr.innerHTML = `
+              <td><strong style="font-size: 16px;">${rankBadge}</strong></td>
+              <td><strong>${safeText(entry.name, "Customer")}</strong></td>
+              <td>${safeText(entry.email, "")}</td>
+              <td>${safeNumber(entry.points, 0)}</td>
+              <td>${safeNumber(entry.totalSubmissions, 0)}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+        } else {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 22px;">No leaderboard data available.</td></tr>';
+          countEl.innerText = "(0 customers)";
+        }
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--danger-color); padding: 22px;">Unable to load leaderboard.</td></tr>';
+        countEl.innerText = "(error)";
+        console.log("Leaderboard load error:", err);
+      }
+    }
+
+    // Enhanced wallet loader that also returns balance
+    async function loadCustomerWallet() {
+      try {
+        const wallet = await apiCall("/api/wallet/balance");
+        if (wallet) {
+          const bal = safeNumber(wallet.balance, 0);
+          document.getElementById("wallet-points-val").innerText = bal.toLocaleString();
+          return bal;
+        }
+      } catch (err) {
+        // Keeps default
+      }
+      return 0;
+    }
   </script>
+
+  <!-- Redeem Reward Modal -->
+  <div class="modal-overlay" id="redeem-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Redeem Reward</h3>
+        <button class="modal-close" onclick="closeRedeemModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Reward</label>
+          <input type="text" id="redeem-reward-name" class="form-control" readonly style="background: #F4F7F5;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Partner Business</label>
+          <input type="text" id="redeem-partner" class="form-control" readonly style="background: #F4F7F5;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Points Required</label>
+          <input type="text" id="redeem-points" class="form-control" readonly style="background: #F4F7F5;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your Current Balance</label>
+          <input type="text" id="redeem-balance" class="form-control" readonly style="background: #F4F7F5;">
+        </div>
+        <div id="redeem-error" style="color: var(--danger-color); font-size: 13.5px; margin-bottom: 14px;"></div>
+        <input type="hidden" id="redeem-reward-id">
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeRedeemModal()">Cancel</button>
+          <button type="button" class="btn btn-primary" style="flex: 1;" onclick="confirmRedeemReward()">Confirm Redeem</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>

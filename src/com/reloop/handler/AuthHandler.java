@@ -3,6 +3,8 @@ package com.reloop.handler;
 import com.reloop.exception.AuthenticationException;
 import com.reloop.exception.DatabaseException;
 import com.reloop.exception.ValidationException;
+import com.reloop.model.Operator;
+import com.reloop.model.User;
 import com.reloop.model.UserSession;
 import com.reloop.service.AuthService;
 import com.reloop.service.SessionManager;
@@ -67,16 +69,7 @@ public class AuthHandler extends BaseHttpHandler {
         Integer stationId = req.get("stationId") instanceof Number ? ((Number) req.get("stationId")).intValue() : null;
 
         UserSession session = authService.register(name, email, password, role, phone, stationId);
-
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("token", session.getToken());
-        resp.put("userId", session.getUserId());
-        resp.put("name", session.getName());
-        resp.put("email", session.getEmail());
-        resp.put("role", session.getRole().name());
-        resp.put("stationId", session.getStationId());
-
-        sendSuccess(exchange, resp);
+        sendSuccess(exchange, buildSessionResponse(session));
     }
 
     private void handleLogin(HttpExchange exchange) throws IOException, AuthenticationException, DatabaseException {
@@ -87,30 +80,26 @@ public class AuthHandler extends BaseHttpHandler {
         String password = (String) req.get("password");
 
         UserSession session = authService.login(email, password);
-
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("token", session.getToken());
-        resp.put("userId", session.getUserId());
-        resp.put("name", session.getName());
-        resp.put("email", session.getEmail());
-        resp.put("role", session.getRole().name());
-        resp.put("stationId", session.getStationId());
-
-        sendSuccess(exchange, resp);
+        sendSuccess(exchange, buildSessionResponse(session));
     }
 
-    private void handleMe(HttpExchange exchange) throws IOException {
+    private void handleMe(HttpExchange exchange) throws IOException, DatabaseException {
         UserSession session = authenticate(exchange);
         if (session == null) {
             sendError(exchange, 401, "Not authenticated or session expired");
             return;
         }
+        User user = authService.getProfile(session.getUserId());
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("userId", session.getUserId());
-        resp.put("name", session.getName());
-        resp.put("email", session.getEmail());
+        resp.put("name", user != null ? user.getName() : session.getName());
+        resp.put("email", user != null ? user.getEmail() : session.getEmail());
         resp.put("role", session.getRole().name());
-        resp.put("stationId", session.getStationId());
+        resp.put("phone", user != null ? user.getPhone() : null);
+        resp.put("stationId", user != null ? user.getStationId() : session.getStationId());
+        resp.put("stationName", (user instanceof Operator) ? ((Operator) user).getStationName() : null);
+        resp.put("active", user == null || user.isActive());
+        resp.put("createdAt", user != null ? user.getCreatedAt() : null);
         sendSuccess(exchange, resp);
     }
 
@@ -120,5 +109,16 @@ public class AuthHandler extends BaseHttpHandler {
             sessionManager.removeSession(authHeader.substring(7).trim());
         }
         sendSuccess(exchange, "Logged out successfully");
+    }
+
+    private Map<String, Object> buildSessionResponse(UserSession session) {
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("token", session.getToken());
+        resp.put("userId", session.getUserId());
+        resp.put("name", session.getName());
+        resp.put("email", session.getEmail());
+        resp.put("role", session.getRole().name());
+        resp.put("stationId", session.getStationId());
+        return resp;
     }
 }

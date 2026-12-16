@@ -1,0 +1,16 @@
+# Compiled output
+out/
+
+# Local DB credentials (never commit)
+config/db.properties
+
+# Generated CSV reports
+reports/
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+*.log
+*.iml
+.idea/
+.vscode/

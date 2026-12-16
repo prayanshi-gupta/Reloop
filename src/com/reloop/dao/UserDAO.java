@@ -15,9 +15,16 @@ import java.util.List;
 public class UserDAO {
 
     public int create(User user) throws DatabaseException {
-        String sql = "INSERT INTO users (name, email, password_hash, role, phone, station_id) VALUES (?, ?, ?, ?, ?, ?)";
-        try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection con = DBConnection.getConnection()) {
+            return create(user, con);
+        } catch (SQLException e) {
+            throw new DatabaseException("Database error creating user: " + e.getMessage(), e);
+        }
+    }
+
+    public int create(User user, Connection con) throws SQLException {
+        String sql = "INSERT INTO users (name, email, password_hash, role, phone, station_id, active) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, user.getName());
             ps.setString(2, user.getEmail().toLowerCase().trim());
             ps.setString(3, user.getPasswordHash());
@@ -28,6 +35,7 @@ public class UserDAO {
             } else {
                 ps.setNull(6, Types.INTEGER);
             }
+            ps.setBoolean(7, user.isActive());
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) {
@@ -36,9 +44,7 @@ public class UserDAO {
                     return id;
                 }
             }
-            throw new DatabaseException("Creating user failed, no ID obtained.");
-        } catch (SQLException e) {
-            throw new DatabaseException("Database error creating user: " + e.getMessage(), e);
+            throw new SQLException("Creating user failed, no ID obtained.");
         }
     }
 
@@ -80,18 +86,39 @@ public class UserDAO {
 
     public List<User> findAll() throws DatabaseException {
         List<User> list = new ArrayList<>();
-        String sql = "SELECT u.*, s.name as station_name FROM users u " +
+        String sql = "SELECT u.*, s.name as station_name, w.balance as wallet_balance, " +
+                     "(SELECT COUNT(*) FROM submissions sub WHERE sub.customer_id = u.id) as total_subs " +
+                     "FROM users u " +
                      "LEFT JOIN recycling_stations s ON u.station_id = s.id " +
-                     "ORDER BY u.id DESC";
+                     "LEFT JOIN wallets w ON w.customer_id = u.id " +
+                     "ORDER BY u.id ASC";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                list.add(mapRow(rs));
+                User u = mapRow(rs);
+                if (u instanceof Customer) {
+                    Customer c = (Customer) u;
+                    c.setCurrentPointsBalance(rs.getInt("wallet_balance"));
+                    c.setTotalSubmissions(rs.getInt("total_subs"));
+                }
+                list.add(u);
             }
             return list;
         } catch (SQLException e) {
             throw new DatabaseException("Error fetching users: " + e.getMessage(), e);
+        }
+    }
+
+    public void updateActive(int userId, boolean active) throws DatabaseException {
+        String sql = "UPDATE users SET active = ? WHERE id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setBoolean(1, active);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DatabaseException("Error updating user status: " + e.getMessage(), e);
         }
     }
 
@@ -105,15 +132,22 @@ public class UserDAO {
         int stationIdVal = rs.getInt("station_id");
         Integer stationId = rs.wasNull() ? null : stationIdVal;
         Timestamp createdAt = rs.getTimestamp("created_at");
+        boolean active = true;
+        try {
+            active = rs.getBoolean("active");
+        } catch (SQLException ignored) {}
 
+        User u;
         if (role == Role.OPERATOR) {
             Operator op = new Operator(id, name, email, passwordHash, phone, stationId, createdAt);
             op.setStationName(rs.getString("station_name"));
-            return op;
+            u = op;
         } else if (role == Role.ADMIN) {
-            return new Admin(id, name, email, passwordHash, phone, createdAt);
+            u = new Admin(id, name, email, passwordHash, phone, createdAt);
         } else {
-            return new Customer(id, name, email, passwordHash, phone, createdAt);
+            u = new Customer(id, name, email, passwordHash, phone, createdAt);
         }
+        u.setActive(active);
+        return u;
     }
 }

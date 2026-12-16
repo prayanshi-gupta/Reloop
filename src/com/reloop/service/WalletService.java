@@ -7,6 +7,7 @@ import com.reloop.model.PointsTransaction;
 import com.reloop.model.Wallet;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Service managing customer wallet balance inquiries and transactions.
@@ -19,10 +20,13 @@ public class WalletService {
     public Wallet getWalletByCustomerId(int customerId) throws DatabaseException {
         Wallet wallet = walletDAO.findByCustomerId(customerId);
         if (wallet == null) {
-            // Return virtual wallet with 0 balance if not yet initialized
             return new Wallet(0, customerId, 0);
         }
         return wallet;
+    }
+
+    public Map<String, Object> getWalletSummary(int customerId) throws DatabaseException {
+        return walletDAO.getWalletSummary(customerId);
     }
 
     public List<PointsTransaction> getTransactions(int customerId) throws DatabaseException {

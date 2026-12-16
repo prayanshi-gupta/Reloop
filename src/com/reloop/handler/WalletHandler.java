@@ -3,18 +3,16 @@ package com.reloop.handler;
 import com.reloop.exception.DatabaseException;
 import com.reloop.model.PointsTransaction;
 import com.reloop.model.UserSession;
-import com.reloop.model.Wallet;
 import com.reloop.service.SessionManager;
 import com.reloop.service.WalletService;
 import com.sun.net.httpserver.HttpExchange;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Handles /api/wallet endpoints: check balance and view transaction history.
+ * Handles /api/wallet endpoints: check balance/summary and view transaction history.
  */
 public class WalletHandler extends BaseHttpHandler {
 
@@ -37,12 +35,8 @@ public class WalletHandler extends BaseHttpHandler {
         String path = exchange.getRequestURI().getPath();
         try {
             if (path.endsWith("/balance")) {
-                Wallet wallet = walletService.getWalletByCustomerId(session.getUserId());
-                Map<String, Object> resp = new LinkedHashMap<>();
-                resp.put("walletId", wallet.getId());
-                resp.put("customerId", wallet.getCustomerId());
-                resp.put("balance", wallet.getBalance());
-                sendSuccess(exchange, resp);
+                Map<String, Object> summary = walletService.getWalletSummary(session.getUserId());
+                sendSuccess(exchange, summary);
             } else if (path.endsWith("/transactions")) {
                 List<PointsTransaction> transactions = walletService.getTransactions(session.getUserId());
                 sendSuccess(exchange, transactions);

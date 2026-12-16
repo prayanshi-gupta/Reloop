@@ -35,7 +35,7 @@ public class StationHandler extends BaseHttpHandler {
         String query = exchange.getRequestURI().getQuery();
         try {
             if (query != null && query.contains("stationId=")) {
-                int stationId = extractIntParam(query, "stationId");
+                int stationId = com.reloop.util.StringParseUtil.getIntQueryParam(query, "stationId", -1);
                 List<Material> materials = materialDAO.findByStationId(stationId);
                 sendSuccess(exchange, materials);
             } else {
@@ -47,15 +47,5 @@ public class StationHandler extends BaseHttpHandler {
         } catch (Exception e) {
             sendError(exchange, 500, "Internal error: " + e.getMessage());
         }
-    }
-
-    private int extractIntParam(String query, String paramName) {
-        for (String pair : query.split("&")) {
-            String[] kv = pair.split("=");
-            if (kv.length == 2 && kv[0].equals(paramName)) {
-                return Integer.parseInt(kv[1]);
-            }
-        }
-        return -1;
     }
 }

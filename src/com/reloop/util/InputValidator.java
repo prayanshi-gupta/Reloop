@@ -2,25 +2,14 @@ package com.reloop.util;
 
 import com.reloop.exception.ValidationException;
 
-import java.util.regex.Pattern;
-
 /**
- * Validates and sanitizes user input (emails, passwords, weights, phone numbers).
- * Demonstrates: Regular expressions, String searching and manipulation, Custom exceptions.
+ * Validates and sanitizes user input (emails, passwords, phones, quantities, names).
+ * Strictly uses plain Java string and Character checks (NO regular expressions).
  */
 public class InputValidator {
 
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-        "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
-    );
-
     public static void validateRegistration(String name, String email, String password, String role) throws ValidationException {
-        if (name == null || name.trim().isEmpty()) {
-            throw new ValidationException("Name is required");
-        }
-        if (name.trim().length() < 2 || name.trim().length() > 100) {
-            throw new ValidationException("Name must be between 2 and 100 characters");
-        }
+        validateName(name, "Name");
         validateEmail(email);
         validatePassword(password);
         if (role == null || role.trim().isEmpty()) {
@@ -28,11 +17,21 @@ public class InputValidator {
         }
     }
 
+    public static void validateName(String name, String fieldLabel) throws ValidationException {
+        if (name == null || name.trim().isEmpty()) {
+            throw new ValidationException(fieldLabel + " is required");
+        }
+        String trimmed = name.trim();
+        if (trimmed.length() < 2 || trimmed.length() > 100) {
+            throw new ValidationException(fieldLabel + " must be between 2 and 100 characters");
+        }
+    }
+
     public static void validateEmail(String email) throws ValidationException {
         if (email == null || email.trim().isEmpty()) {
             throw new ValidationException("Email is required");
         }
-        if (!EMAIL_PATTERN.matcher(email.trim()).matches()) {
+        if (!StringParseUtil.isValidEmail(email)) {
             throw new ValidationException("Invalid email format: " + email);
         }
     }
@@ -43,8 +42,14 @@ public class InputValidator {
         }
     }
 
+    public static void validatePhone(String phone) throws ValidationException {
+        if (!StringParseUtil.isValidPhone(phone)) {
+            throw new ValidationException("Phone number must contain 7 to 15 digits (optional +, spaces, or -)");
+        }
+    }
+
     public static void validatePositiveQuantity(double quantity, String materialName) throws ValidationException {
-        if (quantity <= 0) {
+        if (Double.isNaN(quantity) || Double.isInfinite(quantity) || quantity <= 0) {
             throw new ValidationException("Quantity for " + materialName + " must be strictly greater than 0");
         }
         if (quantity > 10000) {

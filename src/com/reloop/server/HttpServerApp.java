@@ -12,7 +12,6 @@ import java.util.concurrent.Executors;
 /**
  * Built-in standard Java HTTP Server.
  * Configures REST API routes and serves frontend static assets.
- * Demonstrates: com.sun.net.httpserver, Thread pool executor, Routing architecture.
  */
 public class HttpServerApp {
 
@@ -35,12 +34,15 @@ public class HttpServerApp {
         server.createContext("/api/materials", new MaterialHandler(sessionManager));
         server.createContext("/api/submissions", new SubmissionHandler(sessionManager));
         server.createContext("/api/wallet", new WalletHandler(sessionManager));
+        server.createContext("/api/rewards", new RewardHandler(sessionManager));
         server.createContext("/api/admin", new AdminHandler(sessionManager));
+        server.createContext("/api/staff", new StaffHandler(sessionManager));
+        server.createContext("/api/reports", new CSVReportHandler(sessionManager));
+        server.createContext("/api/public/stats", new PublicStatsHandler(sessionManager));
 
         // Frontend static file server root
         server.createContext("/", new StaticFileHandler("web"));
 
-        // Multithreaded execution pool for concurrent HTTP requests
         server.setExecutor(Executors.newFixedThreadPool(10));
         server.start();
 

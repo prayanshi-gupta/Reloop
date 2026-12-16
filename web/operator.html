@@ -40,12 +40,13 @@
           <span class="nav-item-badge" id="sidebar-queue-badge">3</span>
         </a>
 
-        <a class="nav-item" href="javascript:void(0)" onclick="showToast('Displaying completed verification records')">
+        <a class="nav-item" href="#verification-history-section" onclick="loadVerificationHistory()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
             <polyline points="22 4 12 14.01 9 11.01"></polyline>
           </svg>
           <span>Verification History</span>
+          <span class="nav-item-badge" id="sidebar-activity-badge">0</span>
         </a>
 
         <a class="nav-item" href="#station-info-card">
@@ -234,6 +235,29 @@
         </div>
       </div>
 
+      <!-- Verification History Section -->
+      <div class="card" id="verification-history-section" style="margin-top: 26px;">
+        <div class="card-header-flex">
+          <h2>My Verification History</h2>
+          <a href="javascript:void(0)" class="card-action-link" onclick="loadVerificationHistory()">Refresh &rarr;</a>
+        </div>
+        <table class="saas-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Submission</th>
+              <th>Customer</th>
+              <th>Action</th>
+              <th>Points</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="operator-activity-tbody">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 22px;">Click Verification History to load your activity log.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
     </main>
   </div>
 
@@ -397,6 +421,48 @@
       const remaining = document.querySelectorAll("#operator-pending-tbody tr").length;
       document.getElementById("queue-count-txt").innerText = `(${remaining})`;
       document.getElementById("sidebar-queue-badge").innerText = remaining;
+    }
+
+    async function loadVerificationHistory() {
+      const tbody = document.getElementById("operator-activity-tbody");
+      try {
+        const logs = await apiCall("/api/submissions/operator-activity");
+        if (logs && logs.length > 0) {
+          document.getElementById("sidebar-activity-badge").innerText = logs.length;
+          tbody.innerHTML = "";
+          logs.forEach(log => {
+            const actionClass = log.action === "VERIFY" ? "status-verified" : "status-rejected";
+            const actionLabel = log.action === "VERIFY" ? "Verified" : "Rejected";
+            let points = "—";
+            if (log.details) {
+              const idx = log.details.indexOf("awarded ");
+              if (idx >= 0) {
+                const after = log.details.substring(idx + 8);
+                const end = after.indexOf(" points");
+                if (end > 0) {
+                  points = "+" + after.substring(0, end);
+                }
+              }
+            }
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${safeDate(log.createdAt, "Recent")}</td>
+              <td><strong>#SUB-${safeNumber(log.submissionId, 0)}</strong></td>
+              <td>${safeText(log.operatorName, "Operator")}</td>
+              <td><span class="status-pill ${actionClass}">${actionLabel}</span></td>
+              <td>${points}</td>
+              <td>${safeText(log.details, "")}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+        } else {
+          document.getElementById("sidebar-activity-badge").innerText = "0";
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 22px;">No verification activity found.</td></tr>';
+        }
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--danger-color); padding: 22px;">Unable to load verification history.</td></tr>';
+        console.log("Verification history load error:", err);
+      }
     }
   </script>
 </body>

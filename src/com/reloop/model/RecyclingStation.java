@@ -13,6 +13,7 @@ public class RecyclingStation {
     private String area;
     private Time openTime;
     private Time closeTime;
+    private String status = "ACTIVE";
 
     public RecyclingStation() {
     }
@@ -24,12 +25,24 @@ public class RecyclingStation {
         this.area = area;
         this.openTime = openTime;
         this.closeTime = closeTime;
+        this.status = "ACTIVE";
+    }
+
+    public RecyclingStation(int id, String name, String address, String area, Time openTime, Time closeTime, String status) {
+        this.id = id;
+        this.name = name;
+        this.address = address;
+        this.area = area;
+        this.openTime = openTime;
+        this.closeTime = closeTime;
+        this.status = status != null ? status : "ACTIVE";
     }
 
     /**
-     * Checks if the station is currently open based on current system time.
+     * Checks if the station is currently open based on current system time and operational status.
      */
     public boolean isOpenNow() {
+        if (!"ACTIVE".equalsIgnoreCase(status)) return false;
         if (openTime == null || closeTime == null) return true;
         LocalTime now = LocalTime.now();
         LocalTime open = openTime.toLocalTime();
@@ -83,5 +96,13 @@ public class RecyclingStation {
 
     public void setCloseTime(Time closeTime) {
         this.closeTime = closeTime;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 }
